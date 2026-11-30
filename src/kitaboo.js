@@ -22,13 +22,25 @@ export async function downloadKitabooBook(bookReaderUrl) {
 
 	console.log("Exchangin usertoken...");
 
-	const { userToken: usertoken } = await getJson(
-		`${MICROSERVICES}/user/123/pc/validateUserToken?usertoken=${encodeURIComponent(
-			readerUrl.searchParams.get("usertoken")
-		)}`
-	);
+	const readerToken = readerUrl.searchParams.get("usertoken");
+	if (!readerToken)
+		throw new Error(`The reader URL has no usertoken (${bookReaderUrl.host}${bookReaderUrl.pathname}), the book may not be downloadable`);
 
-	if (!usertoken) throw new Error("The reader didn't accept the usertoken, try running the script again");
+	const validation = await getJson(
+		`${MICROSERVICES}/user/123/pc/validateUserToken?usertoken=${encodeURIComponent(readerToken)}`
+	);
+	const usertoken = validation.userToken;
+
+	if (!usertoken) {
+		const { responseCode, responseMsg, invalidFields, sessionCountExceed } = validation;
+		if (sessionCountExceed)
+			throw new Error("The reader refused the usertoken: too many active sessions, close the book in other browsers/devices and try again");
+		throw new Error(
+			`The reader didn't accept the usertoken (${responseCode}: ${responseMsg}${
+				invalidFields ? `, invalid fields: ${JSON.stringify(invalidFields)}` : ""
+			}), try running the script again`
+		);
+	}
 
 	console.log("Fetching book details...");
 

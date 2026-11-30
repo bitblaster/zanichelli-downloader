@@ -1,3 +1,6 @@
+# saved login session (contains the session cookie)
+session.json
+
 *.pdf
 xps_*
 *.epub
